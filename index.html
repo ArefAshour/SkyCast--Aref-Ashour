@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SkyCast | لوحة الطقس والمناخ السينمائية</title>
+    <!-- أيقونات Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- مكتبة Rssm البيانات Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --card-bg: rgba(21, 28, 44, 0.75);
+            --border: rgba(255, 255, 255, 0.1);
+            --primary: #38bdf8;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0f172a, #1e293b);
+            color: var(--text-main);
+            min-height: 100vh;
+            padding-bottom: 50px;
+            transition: background 1s ease;
+        }
+
+        /* خلفيات سينمائية حسب حالة الطقس */
+        body.clear-day { background: linear-gradient(135deg, #1e3a8a, #3b82f6); }
+        body.clear-night { background: linear-gradient(135deg, #090d16, #1e1b4b); }
+        body.cloudy { background: linear-gradient(135deg, #334155, #475569); }
+        body.rainy { background: linear-gradient(135deg, #0f172a, #334155); }
+
+        header {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            padding: 15px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo {
+            font-size: 22px;
+            font-weight: 800;
+            color: var(--text-main);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo span { color: var(--primary); }
+
+        .container {
+            max-width: 1100px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        /* أدوات البحث والموقع */
+        .search-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        .search-box {
+            position: relative;
+            flex-grow: 1;
+        }
+
+        .search-box input {
+            width: 100%;
+            background: var(--card-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border);
+            padding: 12px 40px 12px 15px;
+            border-radius: 12px;
+            color: var(--text-main);
+            font-size: 15px;
+            outline: none;
+        }
+
+        .search-box i {
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+        }
+
+        .btn-loc {
+            background: var(--primary);
+            color: #0f172a;
+            border: none;
+            padding: 0 20px;
+            border-radius: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: 0.3s;
+        }
+
+        .btn-loc:hover { opacity: 0.9; }
+
+        /* الكارت الرئيسي للطقس الحرج */
+        .hero-weather {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 35px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .weather-status h2 {
+            font-size: 28px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .temp-display {
+            font-size: 64px;
+            font-weight: 800;
+            line-height: 1;
+            margin: 15px 0;
+            color: var(--primary);
+        }
+
+        /* شبكة التفاصيل والمؤشرات */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+
+        .metric-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .metric-card i {
+            font-size: 24px;
+            color: var(--primary);
+        }
+
+        /* قسم الرسم البياني والتوقعات */
+        .grid-2col {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 25px;
+        }
+
+        @media (max-width: 900px) {
+            .grid-2col { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 20px;
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--text-muted);
+        }
+
+        /* التوقعات لمدة 7 أيام */
+        .forecast-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .forecast-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 12px;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 12px;
+            font-size: 14px;
+        }
+
+        .loader {
+            text-align: center;
+            padding: 50px;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <a href="#" class="logo"><i class="fas fa-cloud-sun-rain"></i> Sky<span>Cast</span></a>
+        <span style="font-size: 13px; color: var(--text-muted);" id="currentDate">--</span>
+    </header>
+
+    <div class="container">
+        <!-- شريط البحث -->
+        <div class="search-container">
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" id="cityInput" placeholder="ابحث باسم المدينة (مثلاً: Cairo, London, Dubai)..." onkeypress="handleSearch(event)">
+            </div>
+            <button class="btn-loc" onclick="getUserLocation()">
+                <i class="fas fa-location-crosshairs"></i> موقعي
+            </button>
+        </div>
+
+        <div id="loadingState" class="loader" style="display: none;">
+            <i class="fas fa-spinner fa-spin fa-2x"></i>
+            <p style="margin-top: 10px;">جاري تحديث بيانات المناخ والطقس...</p>
+        </div>
+
+        <div id="weatherContent">
+            <!-- الكارت الرئيسي -->
+            <div class="hero-weather">
+                <div class="weather-status">
+                    <h2 id="cityName"><i class="fas fa-location-dot" style="color:var(--primary)"></i> --</h2>
+                    <div class="temp-display" id="currentTemp">--°C</div>
+                    <p style="color: var(--text-muted); font-size:16px;" id="weatherText">--</p>
+                </div>
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <i class="fas fa-droplet"></i>
+                        <div>
+                            <span style="font-size:12px; color:var(--text-muted);">الرطوبة</span>
+                            <h4 id="humidity">--%</h4>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <i class="fas fa-wind"></i>
+                        <div>
+                            <span style="font-size:12px; color:var(--text-muted);">سرعة الرياح</span>
+                            <h4 id="windSpeed">-- كم/س</h4>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <i class="fas fa-eye"></i>
+                        <div>
+                            <span style="font-size:12px; color:var(--text-muted);">مؤشر UV</span>
+                            <h4 id="uvIndex">--</h4>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <i class="fas fa-gauge"></i>
+                        <div>
+                            <span style="font-size:12px; color:var(--text-muted);">الضغط الجوي</span>
+                            <h4 id="pressure">-- hPa</h4>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- التوقعات والرسم البياني -->
+            <div class="grid-2col">
+                <div class="card">
+                    <div class="card-title"><i class="fas fa-chart-line"></i> درجات الحرارة خلال الـ 24 ساعة القادمة</div>
+                    <div style="height: 250px;">
+                        <canvas id="tempChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title"><i class="fas fa-calendar-week"></i> توقعات الـ 7 أيام القادمة</div>
+                    <div class="forecast-list" id="forecastList"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let tempChart = null;
+
+        document.getElementById('currentDate').innerText = new Date().toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+        // تحديد الموقع بالـ Geolocation
+        function getUserLocation() {
+            if (navigator.geolocation) {
+                showLoader(true);
+                navigator.geolocation.getCurrentPosition(
+                    pos => fetchWeatherData(pos.coords.latitude, pos.coords.longitude, "موقعك الحالي"),
+                    err => {
+                        alert("تعذر تحديد الموقع، سيتم عرض طقس القاهرة افتراضياً.");
+                        searchCity("Cairo");
+                    }
+                );
+            } else {
+                searchCity("Cairo");
+            }
+        }
+
+        // البحث باسم المدينة
+        async function searchCity(cityName) {
+            showLoader(true);
+            try {
+                const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityName)}&count=1&language=ar`);
+                const geoData = await geoRes.json();
+
+                if (geoData.results && geoData.results.length > 0) {
+                    const loc = geoData.results[0];
+                    fetchWeatherData(loc.latitude, loc.longitude, `${loc.name}, ${loc.country || ''}`);
+                } else {
+                    alert("عذراً، لم نتمكن من العثور على المدينة.");
+                    showLoader(false);
+                }
+            } catch (err) {
+                console.error(err);
+                showLoader(false);
+            }
+        }
+
+        function handleSearch(e) {
+            if (e.key === 'Enter') {
+                const val = document.getElementById('cityInput').value.trim();
+                if (val) searchCity(val);
+            }
+        }
+
+        // جلب الطقس عبر Open-Meteo API
+        async function fetchWeatherData(lat, lon, locationLabel) {
+            try {
+                const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,surface_pressure,wind_speed_10m,weather_code,is_day&hourly=temperature_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,uv_index_max&timezone=auto`;
+                const res = await fetch(url);
+                const data = await res.json();
+
+                updateUI(data, locationLabel);
+            } catch (err) {
+                alert("حدث خطأ أثناء تحميل بيانات الطقس.");
+                console.error(err);
+            } finally {
+                showLoader(false);
+            }
+        }
+
+        function updateUI(data, locationLabel) {
+            const current = data.current;
+            const daily = data.daily;
+
+            document.getElementById('cityName').innerHTML = `<i class="fas fa-location-dot" style="color:var(--primary)"></i> ${locationLabel}`;
+            document.getElementById('currentTemp').innerText = `${Math.round(current.temperature_2m)}°C`;
+            document.getElementById('humidity').innerText = `${current.relative_humidity_2m}%`;
+            document.getElementById('windSpeed').innerText = `${current.wind_speed_10m} كم/س`;
+            document.getElementById('pressure').innerText = `${Math.round(current.surface_pressure)} hPa`;
+            document.getElementById('uvIndex').innerText = daily.uv_index_max[0] || 'N/A';
+
+            const weatherInfo = getWeatherText(current.weather_code, current.is_day);
+            document.getElementById('weatherText').innerText = weatherInfo.text;
+            document.body.className = weatherInfo.bgClass;
+
+            // تحديث الرسم البياني لـ 24 ساعة
+            renderChart(data.hourly.time.slice(0, 24), data.hourly.temperature_2m.slice(0, 24));
+
+            // تحديث توقعات 7 أيام
+            renderForecast(daily);
+        }
+
+        // فك شفرات WMO Weather Codes
+        function getWeatherText(code, isDay) {
+            if (code === 0) return { text: isDay ? "سماء صافية ☀️" : "ليلة صافية 🌙", bgClass: isDay ? "clear-day" : "clear-night" };
+            if (code <= 3) return { text: "غائم جزئياً ⛅", bgClass: "cloudy" };
+            if (code >= 51 && code <= 67) return { text: "أمطار خفيفة 🌧️", bgClass: "rainy" };
+            if (code >= 80) return { text: "أمطار غزيرة 🌧️⚡", bgClass: "rainy" };
+            return { text: "طقس مستقر 🌤️", bgClass: "cloudy" };
+        }
+
+        function renderChart(times, temps) {
+            const ctx = document.getElementById('tempChart').getContext('2d');
+            const labels = times.map(t => new Date(t).getHours() + ':00');
+
+            if (tempChart) tempChart.destroy();
+
+            tempChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'درجة الحرارة (°C)',
+                        data: temps,
+                        borderColor: '#38bdf8',
+                        backgroundColor: 'rgba(56, 189, 248, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
+                        y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } }
+                    }
+                }
+            });
+        }
+
+        function renderForecast(daily) {
+            const container = document.getElementById('forecastList');
+            container.innerHTML = '';
+
+            daily.time.forEach((t, i) => {
+                const dayName = new Date(t).toLocaleDateString('ar-EG', { weekday: 'short' });
+                const max = Math.round(daily.temperature_2m_max[i]);
+                const min = Math.round(daily.temperature_2m_min[i]);
+
+                container.innerHTML += `
+                    <div class="forecast-item">
+                        <span style="font-weight:600; width:60px;">${dayName}</span>
+                        <span>${getWeatherText(daily.weather_code[i], 1).text.split(' ')[0]}</span>
+                        <span><strong style="color:var(--primary);">${max}°</strong> / <small style="color:var(--text-muted);">${min}°</small></span>
+                    </div>
+                `;
+            });
+        }
+
+        function showLoader(show) {
+            document.getElementById('loadingState').style.display = show ? 'block' : 'none';
+            document.getElementById('weatherContent').style.display = show ? 'none' : 'block';
+        }
+
+        // تشغيل مبدئي بالموقع الحالي
+        getUserLocation();
+    </script>
+</body>
+</html>
